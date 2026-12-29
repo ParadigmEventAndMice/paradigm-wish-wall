@@ -2702,6 +2702,7 @@
       laneGap: 30,
       constantSpeed: 109.8,
       direction: -1,
+      completedIds: new Set(),
       zCounter: 25,
       maxOnScreen: 2000
     };
@@ -2831,7 +2832,7 @@
       const newlyAdded = [];
       for (let i = appState.wishes.length - 1; i >= 0; i--) {
         const wish = appState.wishes[i];
-        if (!trackedIds.has(wish.id)) {
+        if (!trackedIds.has(wish.id) && !laneEngine.completedIds.has(wish.id)) {
           newlyAdded.push(wish);
           trackedIds.add(wish.id);
         }
@@ -2864,11 +2865,12 @@
       const stageWidth = container.clientWidth || 1000;
       const gap = getActiveSpacingGap();
 
-      const initialCount = Math.min(appState.wishes.length, Math.max(numLanes * 10, 32));
+      const visibleWishes = appState.wishes.filter(wish => !laneEngine.completedIds.has(wish.id));
+      const initialCount = Math.min(visibleWishes.length, Math.max(numLanes * 10, 32));
       const perLane = Math.max(1, Math.ceil(initialCount / numLanes));
 
       for (let i = 0; i < initialCount; i++) {
-        const wish = appState.wishes[i];
+        const wish = visibleWishes[i];
         const lane = i % numLanes;
         const slotIndex = Math.floor(i / numLanes);
         const rightSideOffset = (slotIndex / perLane) * stageWidth * 0.72;
@@ -2877,8 +2879,8 @@
         const item = spawnSingleWish(wish, container, lane, startX, jitterPct);
       }
 
-      if (appState.wishes.length > initialCount) {
-        laneEngine.pendingQueue = appState.wishes.slice(initialCount);
+      if (visibleWishes.length > initialCount) {
+        laneEngine.pendingQueue = visibleWishes.slice(initialCount);
       }
 
       updateWishCountBadge();
@@ -2936,11 +2938,11 @@
         const delSet = new Set(toDeleteIds);
         for (let i = laneEngine.items.length - 1; i >= 0; i--) {
           if (delSet.has(laneEngine.items[i].id)) {
+            laneEngine.completedIds.add(laneEngine.items[i].id);
             laneEngine.items[i].el.remove();
             laneEngine.items.splice(i, 1);
           }
         }
-        toDeleteIds.forEach(id => removeWishById(id));
       }
 
       laneEngine.rafId = requestAnimationFrame(tickLanes);
