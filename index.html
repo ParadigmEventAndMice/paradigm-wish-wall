@@ -1589,7 +1589,8 @@
     const WISH_SPEED_STORAGE_KEY = 'wish_wall_speed_v1';
     const ALLOW_OVERLAP_STORAGE_KEY = 'wish_wall_allow_overlap_v1';
     const OVERLAP_GAP_STORAGE_KEY = 'wish_wall_overlap_gap_v1';
-    const ITINERARY_STORAGE_KEY = 'wish_wall_itinerary_image_v1';
+    const ITINERARY_STORAGE_KEY = 'wish_wall_itinerary_image_v2';
+    const DEFAULT_ITINERARY_IMAGE_URL = 'event-itinerary.jpg';
     const MENU_BG_STORAGE_KEY = 'wish_wall_menu_bg_image_v1';
     const DEFAULT_TEMPLATE = '{wish}';
     const DEFAULT_FONT = "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif";
@@ -1650,7 +1651,7 @@
       fontLocation: { align: 'center', valign: 'middle' },
       customFrameDataUrl: '',
       customFrameName: DEFAULT_CUSTOM_FRAME_NAME,
-      itineraryImageDataUrl: '',
+      itineraryImageDataUrl: DEFAULT_ITINERARY_IMAGE_URL,
       menuBgImageDataUrl: '',
       mobileScreen: 'menu',
       bgVideoObjectUrl: '',
@@ -1684,6 +1685,7 @@
     };
 
     function loadItineraryImage() {
+      appState.itineraryImageDataUrl = DEFAULT_ITINERARY_IMAGE_URL;
       try {
         const saved = localStorage.getItem(ITINERARY_STORAGE_KEY);
         if (saved) appState.itineraryImageDataUrl = saved;
@@ -1758,13 +1760,13 @@
     };
 
     window.resetItineraryImage = function () {
-      appState.itineraryImageDataUrl = '';
+      appState.itineraryImageDataUrl = DEFAULT_ITINERARY_IMAGE_URL;
       try { localStorage.removeItem(ITINERARY_STORAGE_KEY); } catch (e) {}
       syncItineraryUI();
       if (appState.broadcast) {
-        appState.broadcast.postMessage({ type: 'SYNC_ITINERARY_IMAGE', itineraryImageDataUrl: '' });
+        appState.broadcast.postMessage({ type: 'SYNC_ITINERARY_IMAGE', itineraryImageDataUrl: DEFAULT_ITINERARY_IMAGE_URL });
       }
-      showToast('Event Itinerary image removed', 'info');
+      showToast('Default event itinerary restored', 'info');
     };
 
     function loadMenuBgImage() {
