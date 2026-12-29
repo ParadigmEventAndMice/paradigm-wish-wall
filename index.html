@@ -937,7 +937,7 @@
     <div id="wall-stage-wrapper">
       <div id="wall-stage">
         <div id="wall-bg-layer" class="theme-midnight"></div>
-        <video id="wall-bg-video" class="hidden" autoplay loop muted playsinline preload="auto"></video>
+        <video id="wall-bg-video" class="hidden" autoplay loop muted playsinline preload="auto" data-default-src="https://github.com/ParadigmEventAndMice/paradigm-wish-wall/releases/download/pc-background-v1/88336e01-52af-4cef-8154-7b64c49e3229-NYE_Main.KV_4.mp4"></video>
         <div id="wall-bg-overlay"></div>
 
         <header class="relative z-40 flex items-start justify-between p-2 sm:p-3 pointer-events-none shrink-0">
@@ -2596,6 +2596,8 @@
       if (!video) return;
       video.loop = true;
       video.addEventListener('ended', () => { video.currentTime = 0; video.play().catch(() => {}); });
+      const defaultVideoUrl = video.dataset.defaultSrc;
+      if (defaultVideoUrl) setBgVideoSource(defaultVideoUrl, 'NYE_Main KV_4.mp4');
     }
 
     function setBgVideoSource(src, label) {
