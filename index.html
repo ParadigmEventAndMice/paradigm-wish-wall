@@ -284,15 +284,12 @@
     }
 
     #wall-stage-wrapper:fullscreen header,
-    #wall-stage-wrapper:fullscreen #qr-card,
     #wall-stage-wrapper:fullscreen #wish-counter-badge,
     #wall-stage-wrapper:fullscreen #settings-drawer,
     #wall-stage-wrapper:-webkit-full-screen header,
-    #wall-stage-wrapper:-webkit-full-screen #qr-card,
     #wall-stage-wrapper:-webkit-full-screen #wish-counter-badge,
     #wall-stage-wrapper:-webkit-full-screen #settings-drawer,
     #wall-stage-wrapper.is-fullscreen header,
-    #wall-stage-wrapper.is-fullscreen #qr-card,
     #wall-stage-wrapper.is-fullscreen #wish-counter-badge,
     #wall-stage-wrapper.is-fullscreen #settings-drawer {
       display: none !important;
@@ -2487,11 +2484,11 @@
       qrBox.innerHTML = '';
       if (appState.qrConfig.imageDataUrl) {
         const img = document.createElement('img');
-        img.src = appState.qrConfig.imageDataUrl; img.className = 'w-[128px] h-[128px] object-contain rounded';
+        img.src = appState.qrConfig.imageDataUrl; img.className = 'w-[64px] h-[64px] object-contain rounded';
         qrBox.appendChild(img); return;
       }
       if (typeof QRCode !== 'undefined') {
-        new QRCode(qrBox, { text: getActiveQRUrl(), width: 128, height: 128, colorDark: "#0f172a", colorLight: "#ffffff" });
+        new QRCode(qrBox, { text: getActiveQRUrl(), width: 64, height: 64, colorDark: "#0f172a", colorLight: "#ffffff" });
       }
     }
 
