@@ -1575,7 +1575,8 @@
   </main>
 
   <script>
-    const QR_STORAGE_KEY = 'wish_wall_custom_qr_v1';
+    const QR_STORAGE_KEY = 'wish_wall_custom_qr_v2';
+    const DEFAULT_QR_IMAGE_URL = 'sharing-qr.png';
     const TEMPLATE_STORAGE_KEY = 'wish_wall_text_template_v1';
     const SAVED_TEMPLATES_KEY = 'wish_wall_saved_templates_v1';
     const FRAME_STORAGE_KEY = 'wish_wall_custom_frame_v1';
@@ -1646,7 +1647,7 @@
       layoutMode: 'lanes',
       selectedShape: 'shape-pink-gradient',
       qrVisible: true,
-      qrConfig: { customUrl: '', imageDataUrl: '' },
+      qrConfig: { customUrl: '', imageDataUrl: DEFAULT_QR_IMAGE_URL },
       textTemplate: DEFAULT_TEMPLATE,
       wishFont: DEFAULT_FONT,
       fontLocation: { align: 'center', valign: 'middle' },
@@ -2456,6 +2457,7 @@
     function getActiveQRUrl() { return appState.qrConfig.customUrl || getDefaultSubmitUrl(); }
 
     function loadQRConfig() {
+      appState.qrConfig = { customUrl: '', imageDataUrl: DEFAULT_QR_IMAGE_URL };
       try {
         const raw = localStorage.getItem(QR_STORAGE_KEY);
         if (raw) { const p = JSON.parse(raw); appState.qrConfig = { customUrl: p.customUrl || '', imageDataUrl: p.imageDataUrl || '' }; }
@@ -2471,6 +2473,12 @@
     function syncQRInputs() {
       const input = document.getElementById('input-qr-url');
       if (input) input.value = appState.qrConfig.customUrl || '';
+      const status = document.getElementById('qr-status-text');
+      if (status) {
+        status.textContent = appState.qrConfig.imageDataUrl
+          ? (appState.qrConfig.imageDataUrl === DEFAULT_QR_IMAGE_URL ? 'Using the supplied Waterfront QR image' : 'Using custom QR image')
+          : (appState.qrConfig.customUrl ? 'Using custom QR link' : 'Using default #submit link');
+      }
     }
 
     function renderQRCode() {
@@ -2479,11 +2487,11 @@
       qrBox.innerHTML = '';
       if (appState.qrConfig.imageDataUrl) {
         const img = document.createElement('img');
-        img.src = appState.qrConfig.imageDataUrl; img.className = 'w-[36px] h-[36px] object-contain rounded';
+        img.src = appState.qrConfig.imageDataUrl; img.className = 'w-[128px] h-[128px] object-contain rounded';
         qrBox.appendChild(img); return;
       }
       if (typeof QRCode !== 'undefined') {
-        new QRCode(qrBox, { text: getActiveQRUrl(), width: 36, height: 36, colorDark: "#0f172a", colorLight: "#ffffff" });
+        new QRCode(qrBox, { text: getActiveQRUrl(), width: 128, height: 128, colorDark: "#0f172a", colorLight: "#ffffff" });
       }
     }
 
@@ -2495,10 +2503,10 @@
     window.handleQRUpload = function (e) {
       const file = e.target.files?.[0]; if (!file) return;
       const r = new FileReader();
-      r.onload = ev => { appState.qrConfig = { customUrl: appState.qrConfig.customUrl, imageDataUrl: String(ev.target.result || '') }; saveQRConfig(); renderQRCode(); };
+      r.onload = ev => { appState.qrConfig = { customUrl: appState.qrConfig.customUrl, imageDataUrl: String(ev.target.result || '') }; saveQRConfig(); syncQRInputs(); renderQRCode(); };
       r.readAsDataURL(file);
     };
-    window.resetQRCode = function () { appState.qrConfig = { customUrl: '', imageDataUrl: '' }; saveQRConfig(); renderQRCode(); };
+    window.resetQRCode = function () { appState.qrConfig = { customUrl: '', imageDataUrl: DEFAULT_QR_IMAGE_URL }; saveQRConfig(); syncQRInputs(); renderQRCode(); };
     window.copySubmitLink = function () { navigator.clipboard?.writeText(getActiveQRUrl()).catch(() => {}); showToast('Sharing link copied!', 'success'); };
 
     window.switchView = function (view, isManual = false) {
