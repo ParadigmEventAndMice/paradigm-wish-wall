@@ -2866,17 +2866,15 @@
 
       const initialCount = Math.min(appState.wishes.length, Math.max(numLanes * 10, 32));
       const perLane = Math.max(1, Math.ceil(initialCount / numLanes));
-      const laneOffsets = Array.from({ length: numLanes }, (_, l) => (l * (stageWidth / Math.max(1, numLanes))) * 0.15 + Math.random() * 18);
 
       for (let i = 0; i < initialCount; i++) {
         const wish = appState.wishes[i];
         const lane = i % numLanes;
         const slotIndex = Math.floor(i / numLanes);
-        const distributedX = (slotIndex / perLane) * stageWidth;
-        const startX = Math.max(distributedX, laneOffsets[lane] - gap * 0.2);
+        const rightSideOffset = (slotIndex / perLane) * stageWidth * 0.72;
+        const startX = Math.max(40, stageWidth - 80 - rightSideOffset + Math.random() * 36);
         const jitterPct = (Math.random() - 0.5) * 44;
         const item = spawnSingleWish(wish, container, lane, startX, jitterPct);
-        laneOffsets[lane] = startX + item.width + gap + Math.random() * 30;
       }
 
       if (appState.wishes.length > initialCount) {
