@@ -1267,10 +1267,6 @@
             </div>
 
             <div class="pt-3 border-t border-white/10 space-y-2">
-              <button onclick="seedSampleWishes(true)" class="w-full py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center justify-center gap-2 transition">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i>
-                Add Sample Wishes
-              </button>
               <button onclick="clearAllWishes()" class="w-full py-2 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 text-xs font-semibold flex items-center justify-center gap-2 transition">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 Clear All Wishes
@@ -1632,19 +1628,6 @@
       "Alex", "Maya", "Liam", "Chloe", "Noah", "Zoe", "Ethan", "Aria",
       "Leo", "Mia", "Kai", "Nora", "Sam", "Iris", "Owen", "Luna",
       "Ryan", "Jade", "Lucas", "Ruby", "Evan", "Ella", "Finn", "Eva"
-    ];
-
-    const SAMPLE_WISHES = [
-      { id: "sample-1", message: DEFAULT_PRESET_WISH_LINES[0], author: "Amina & Zack", shape: "shape-pink-gradient", createdAt: Date.now() - 100000 },
-      { id: "sample-2", message: DEFAULT_PRESET_WISH_LINES[1], author: "Daniel Lim", shape: "shape-blue-gradient", createdAt: Date.now() - 90000 },
-      { id: "sample-3", message: DEFAULT_PRESET_WISH_LINES[2], author: "Siti Nur", shape: "shape-pink-gradient", createdAt: Date.now() - 80000 },
-      { id: "sample-4", message: DEFAULT_PRESET_WISH_LINES[3], author: "Marcus T.", shape: "shape-blue-gradient", createdAt: Date.now() - 70000 },
-      { id: "sample-5", message: DEFAULT_PRESET_WISH_LINES[4], author: "Chloe Wong", shape: "shape-pink-gradient", createdAt: Date.now() - 60000 },
-      { id: "sample-6", message: DEFAULT_PRESET_WISH_LINES[5], author: "Priya K.", shape: "shape-blue-gradient", createdAt: Date.now() - 50000 },
-      { id: "sample-7", message: DEFAULT_PRESET_WISH_LINES[6], author: "Rohan S.", shape: "shape-pink-gradient", createdAt: Date.now() - 40000 },
-      { id: "sample-8", message: DEFAULT_PRESET_WISH_LINES[7], author: "Kevin & Mei", shape: "shape-blue-gradient", createdAt: Date.now() - 30000 },
-      { id: "sample-9", message: DEFAULT_PRESET_WISH_LINES[8], author: "Wei Jie", shape: "shape-pink-gradient", createdAt: Date.now() - 20000 },
-      { id: "sample-10", message: DEFAULT_PRESET_WISH_LINES[9], author: "Waterfront Crew", shape: "shape-blue-gradient", createdAt: Date.now() - 10000 }
     ];
 
     const appState = {
@@ -2718,6 +2701,7 @@
       laneCursor: 0,
       laneGap: 30,
       constantSpeed: 109.8,
+      direction: -1,
       zCounter: 25,
       maxOnScreen: 2000
     };
@@ -2937,7 +2921,7 @@
       for (let i = 0; i < laneEngine.items.length; i++) {
         const item = laneEngine.items[i];
         if (!item.paused) {
-          item.x -= item.currentSpeed * dt;
+          item.x += laneEngine.direction * item.currentSpeed * dt;
         }
         item.el.style.transform = `translate3d(${item.x}px, -50%, 0)`;
         if (item.x + item.width < 0) toDeleteIds.push(item.id);
@@ -3301,10 +3285,7 @@
     };
 
     window.seedSampleWishes = function (forceToast = false) {
-      appState.wishes = [...SAMPLE_WISHES.map(w => ({ ...w, id: makeId(), createdAt: Date.now() })), ...appState.wishes];
-      broadcastLocalSync();
-      onWishesUpdated();
-      if (forceToast) showToast('Sample wishes added!', 'success');
+      if (forceToast) showToast('Sample wishes are disabled', 'info');
     };
 
     window.clearAllWishes = function () {
@@ -3386,7 +3367,7 @@
     function initLocalFallback() {
       const badge = document.getElementById('sync-badge');
       if (badge) badge.textContent = 'Local Sync';
-      appState.wishes = [...SAMPLE_WISHES];
+      appState.wishes = [];
       onWishesUpdated();
       initFirebaseWishSync();
       startSharedWishPolling();
