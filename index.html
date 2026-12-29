@@ -2475,11 +2475,11 @@
       qrBox.innerHTML = '';
       if (appState.qrConfig.imageDataUrl) {
         const img = document.createElement('img');
-        img.src = appState.qrConfig.imageDataUrl; img.className = 'w-[64px] h-[64px] object-contain rounded';
+        img.src = appState.qrConfig.imageDataUrl; img.className = 'w-[32px] h-[32px] object-contain rounded';
         qrBox.appendChild(img); return;
       }
       if (typeof QRCode !== 'undefined') {
-        new QRCode(qrBox, { text: getActiveQRUrl(), width: 64, height: 64, colorDark: "#0f172a", colorLight: "#ffffff" });
+        new QRCode(qrBox, { text: getActiveQRUrl(), width: 32, height: 32, colorDark: "#0f172a", colorLight: "#ffffff" });
       }
     }
 
