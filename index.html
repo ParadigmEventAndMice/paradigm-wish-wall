@@ -1430,7 +1430,7 @@
         </div>
 
         <!-- Optional Custom Uploaded Menu Background Image -->
-        <img id="mobile-menu-bg-img" src="Gemini_Generated_Image.jpeg" alt="Waterfront Fireworks Menu Background" onerror="this.classList.add('hidden')" />
+        <img id="mobile-menu-bg-img" src="phone-menu-background.jpg" alt="Waterfront Fireworks Menu Background" onerror="this.classList.add('hidden')" />
 
         <div class="menu-top-bar">
           <button type="button" onclick="switchView('wall', true)" class="mobile-wall-btn">
@@ -1591,7 +1591,8 @@
     const OVERLAP_GAP_STORAGE_KEY = 'wish_wall_overlap_gap_v1';
     const ITINERARY_STORAGE_KEY = 'wish_wall_itinerary_image_v2';
     const DEFAULT_ITINERARY_IMAGE_URL = 'event-itinerary.jpg';
-    const MENU_BG_STORAGE_KEY = 'wish_wall_menu_bg_image_v1';
+    const MENU_BG_STORAGE_KEY = 'wish_wall_menu_bg_image_v2';
+    const DEFAULT_MENU_BG_IMAGE_URL = 'phone-menu-background.jpg';
     const DEFAULT_TEMPLATE = '{wish}';
     const DEFAULT_FONT = "'Plus Jakarta Sans', 'Inter', system-ui, sans-serif";
     const DEFAULT_CUSTOM_FRAME_NAME = 'Custom Frame';
@@ -1652,7 +1653,7 @@
       customFrameDataUrl: '',
       customFrameName: DEFAULT_CUSTOM_FRAME_NAME,
       itineraryImageDataUrl: DEFAULT_ITINERARY_IMAGE_URL,
-      menuBgImageDataUrl: '',
+      menuBgImageDataUrl: DEFAULT_MENU_BG_IMAGE_URL,
       mobileScreen: 'menu',
       bgVideoObjectUrl: '',
       bgVideoLabel: '',
@@ -1770,6 +1771,7 @@
     };
 
     function loadMenuBgImage() {
+      appState.menuBgImageDataUrl = DEFAULT_MENU_BG_IMAGE_URL;
       try {
         const saved = localStorage.getItem(MENU_BG_STORAGE_KEY);
         if (saved) appState.menuBgImageDataUrl = saved;
@@ -1787,7 +1789,7 @@
           bgImg.src = appState.menuBgImageDataUrl;
           bgImg.classList.remove('hidden');
         } else {
-          bgImg.src = 'Gemini_Generated_Image.jpeg';
+          bgImg.src = DEFAULT_MENU_BG_IMAGE_URL;
           bgImg.classList.remove('hidden');
         }
       }
@@ -1808,9 +1810,9 @@
         }
       }
       if (statusText) {
-        statusText.textContent = hasImg
+        statusText.textContent = hasImg && appState.menuBgImageDataUrl !== DEFAULT_MENU_BG_IMAGE_URL
           ? 'Custom menu background image active and synced to the phone front menu.'
-          : 'Using Gemini_Generated_Image.jpeg as the menu background. Upload a custom image here to replace it.';
+          : 'Using the default Waterfront fireworks image as the phone menu background.';
       }
     }
 
@@ -1844,13 +1846,13 @@
     };
 
     window.resetMenuBgImage = function () {
-      appState.menuBgImageDataUrl = '';
+      appState.menuBgImageDataUrl = DEFAULT_MENU_BG_IMAGE_URL;
       try { localStorage.removeItem(MENU_BG_STORAGE_KEY); } catch (e) {}
       syncMenuBgUI();
       if (appState.broadcast) {
-        appState.broadcast.postMessage({ type: 'SYNC_MENU_BG_IMAGE', menuBgImageDataUrl: '' });
+        appState.broadcast.postMessage({ type: 'SYNC_MENU_BG_IMAGE', menuBgImageDataUrl: DEFAULT_MENU_BG_IMAGE_URL });
       }
-      showToast('Reverted to default NYE 2027 menu background', 'info');
+      showToast('Default phone menu background restored', 'info');
     };
 
     function applyOverlapUI() {
