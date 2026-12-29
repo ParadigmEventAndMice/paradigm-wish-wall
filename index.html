@@ -1040,7 +1040,7 @@
                   <span id="burst-size-val" class="text-emerald-300 font-semibold">6 / wave</span>
                 </div>
                 <input id="input-burst-size" type="range" min="2" max="16" value="6" oninput="updateBurstSize(this.value)" class="w-full accent-emerald-400" />
-                <p class="text-[10px] text-slate-300 mt-1">Overlap blockers removed — up to 2,000 wishes can flow and overlap freely across the screen.</p>
+                <p class="text-[10px] text-slate-300 mt-1">Wish overlap is capped at 25% of the smaller bubble area.</p>
               </div>
             </div>
 
@@ -1856,6 +1856,8 @@
       if (label) label.textContent = appState.allowOverlap ? `${appState.overlapGap}px` : 'Off';
     }
 
+    let overlapRestartTimer = null;
+
     window.updateAllowOverlap = function (checked) {
       appState.allowOverlap = Boolean(checked);
       try { localStorage.setItem(ALLOW_OVERLAP_STORAGE_KEY, String(appState.allowOverlap)); } catch (e) {}
@@ -1864,9 +1866,14 @@
     };
 
     window.updateOverlapGap = function (val) {
-      appState.overlapGap = Math.max(-60, Math.min(24, Number(val) || 8));
+      const parsedGap = Number(val);
+      appState.overlapGap = Math.max(-60, Math.min(24, Number.isFinite(parsedGap) ? parsedGap : 8));
       try { localStorage.setItem(OVERLAP_GAP_STORAGE_KEY, String(appState.overlapGap)); } catch (e) {}
       applyOverlapUI();
+      if (appState.currentView === 'wall' && appState.layoutMode === 'lanes') {
+        clearTimeout(overlapRestartTimer);
+        overlapRestartTimer = setTimeout(startLaneEngine, 150);
+      }
     };
 
     function applyBurstSizeUI() {
@@ -2293,7 +2300,10 @@
         const savedOverlap = localStorage.getItem(ALLOW_OVERLAP_STORAGE_KEY);
         if (savedOverlap !== null) appState.allowOverlap = savedOverlap === 'true';
         const savedGap = localStorage.getItem(OVERLAP_GAP_STORAGE_KEY);
-        if (savedGap !== null) appState.overlapGap = Math.max(-60, Math.min(24, Number(savedGap) || 8));
+        if (savedGap !== null) {
+          const parsedGap = Number(savedGap);
+          appState.overlapGap = Math.max(-60, Math.min(24, Number.isFinite(parsedGap) ? parsedGap : 8));
+        }
         const savedFont = localStorage.getItem(FONT_STORAGE_KEY);
         if (savedFont) appState.wishFont = savedFont;
         const savedLoc = localStorage.getItem(FONT_LOC_STORAGE_KEY);
@@ -2690,8 +2700,34 @@
     }
 
     /* ============================================================
-       FAST BURST / OVERLAPPING LANE ENGINE (UP TO 2000, NO BLOCKERS)
+       FAST BURST / OVERLAP-CAPPED LANE ENGINE
        ============================================================ */
+    const MAX_WISH_OVERLAP_RATIO = 0.25;
+
+    function getWishOverlapRatio(first, second) {
+      const overlapWidth = Math.max(0, Math.min(first.left + first.width, second.left + second.width) - Math.max(first.left, second.left));
+      const overlapHeight = Math.max(0, Math.min(first.top + first.height, second.top + second.height) - Math.max(first.top, second.top));
+      const smallerArea = Math.min(first.width * first.height, second.width * second.height);
+      return smallerArea > 0 ? (overlapWidth * overlapHeight) / smallerArea : 0;
+    }
+
+    function hasAllowedWishOverlap(first, second, allowOverlap, overlapGap) {
+      const spacing = allowOverlap ? overlapGap : Math.max(0, overlapGap);
+      const horizontalOverlap = Math.max(0, Math.min(first.left + first.width, second.left + second.width) - Math.max(first.left, second.left));
+      const verticalOverlap = Math.max(0, Math.min(first.top + first.height, second.top + second.height) - Math.max(first.top, second.top));
+
+      if (spacing > 0) {
+        const halfGap = spacing / 2;
+        const spacedWidth = Math.max(0, Math.min(first.left + first.width + halfGap, second.left + second.width + halfGap) - Math.max(first.left - halfGap, second.left - halfGap));
+        const spacedHeight = Math.max(0, Math.min(first.top + first.height + halfGap, second.top + second.height + halfGap) - Math.max(first.top - halfGap, second.top - halfGap));
+        return spacedWidth === 0 || spacedHeight === 0;
+      }
+
+      const maxRatio = allowOverlap ? MAX_WISH_OVERLAP_RATIO : 0;
+      return getWishOverlapRatio(first, second) <= maxRatio + Number.EPSILON
+        && (spacing >= 0 || horizontalOverlap <= -spacing);
+    }
+
     const laneEngine = {
       rafId: null,
       lastTime: 0,
@@ -2701,7 +2737,6 @@
       burstIntervalMs: 260,
       nextBurstDelay: 260 + Math.random() * 290,
       laneCursor: 0,
-      laneGap: 30,
       constantSpeed: 109.8,
       direction: -1,
       completedIds: new Set(),
@@ -2709,14 +2744,70 @@
       maxOnScreen: 2000
     };
 
-    function getActiveSpacingGap() {
-      return appState.allowOverlap
-        ? Math.max(Math.round(appState.overlapGap * 0.5), 30)
-        : 30;
-    }
-
     function getActiveLaneCount(containerHeight) {
       return 4;
+    }
+
+    function getLaneWishBounds(item, x = item.x) {
+      return {
+        left: x + item.offsetX,
+        top: item.y,
+        width: item.width,
+        height: item.height
+      };
+    }
+
+    function canMoveLaneWish(item, nextX, items) {
+      const candidate = getLaneWishBounds(item, nextX);
+      return !items.some(other =>
+        other !== item
+        && !hasAllowedWishOverlap(candidate, getLaneWishBounds(other), appState.allowOverlap, appState.overlapGap)
+      );
+    }
+
+    function getLaneTopPct(lane, numLanes) {
+      return numLanes > 1 ? 12 + (lane / (numLanes - 1)) * 76 : 50;
+    }
+
+    function findLaneSpawnPosition(preferredX, preferredLane, baseY, numLanes, stageHeight, width, height, offsetX) {
+      let bestPosition = null;
+
+      for (let laneOffset = 0; laneOffset < numLanes; laneOffset++) {
+        const lane = (preferredLane + laneOffset) % numLanes;
+        const topPct = Number(getLaneTopPct(lane, numLanes).toFixed(1));
+        const preferredTopPct = Number(getLaneTopPct(preferredLane, numLanes).toFixed(1));
+        const top = baseY + (topPct - preferredTopPct) * stageHeight / 100;
+        let x = preferredX;
+        let positionIsSafe = false;
+
+        for (let attempt = 0; attempt <= laneEngine.items.length; attempt++) {
+          const candidate = { left: x + offsetX, top, width, height };
+          const conflict = laneEngine.items.find(item =>
+            !hasAllowedWishOverlap(candidate, getLaneWishBounds(item), appState.allowOverlap, appState.overlapGap)
+          );
+
+          if (!conflict) {
+            positionIsSafe = true;
+            break;
+          }
+
+          const other = getLaneWishBounds(conflict);
+          const verticalOverlap = Math.max(0, Math.min(candidate.top + candidate.height, other.top + other.height) - Math.max(candidate.top, other.top));
+          const spacing = appState.allowOverlap ? appState.overlapGap : Math.max(0, appState.overlapGap);
+          let horizontalAllowance = 0;
+          if (spacing < 0 && verticalOverlap > 0) {
+            const smallerArea = Math.min(width * height, other.width * other.height);
+            horizontalAllowance = Math.min(-spacing, MAX_WISH_OVERLAP_RATIO * smallerArea / verticalOverlap);
+          }
+          x = Math.max(x + 1, other.left + other.width + Math.max(0, spacing) - offsetX - horizontalAllowance);
+        }
+
+        if (positionIsSafe && (!bestPosition || x < bestPosition.x)) {
+          bestPosition = { x, lane, topPct, top };
+        }
+      }
+
+      return bestPosition;
     }
 
     function stopLaneEngine() {
@@ -2729,14 +2820,16 @@
       laneEngine.laneCursor = 0;
     }
 
-    function spawnSingleWish(wish, container, lane, startX, jitterPct = 0) {
+    function spawnSingleWish(wish, container, lane, startX) {
       const containerHeight = container.clientHeight || 80;
       const numLanes = getActiveLaneCount(containerHeight);
+      const preferredTopPct = Number(getLaneTopPct(lane, numLanes).toFixed(1));
 
       const wrapper = document.createElement('div');
       wrapper.className = 'lane-item';
       wrapper.dataset.wishId = wish.id;
       wrapper.style.zIndex = String(25 + (laneEngine.zCounter++ % 20));
+      wrapper.style.top = `${preferredTopPct.toFixed(1)}%`;
 
       const bubble = createBubbleElement(wish);
       wrapper.appendChild(bubble);
@@ -2744,26 +2837,44 @@
       container.appendChild(wrapper);
 
       const rect = bubble.getBoundingClientRect();
-      const width = Math.max(40, Math.ceil(rect.width || 110));
-      const height = Math.max(20, Math.ceil(rect.height || 36));
+      const width = Math.max(40, rect.width || 110);
+      const height = Math.max(20, rect.height || 36);
       wrapper.style.width = `${width}px`;
 
-      const laneHeightPct = numLanes > 1 ? 12 + (lane / (numLanes - 1)) * 76 : 50;
-      const spread = 24;
-      const topPct = Math.max(12, Math.min(88, laneHeightPct + jitterPct * (spread / 20)));
-      wrapper.style.top = `${topPct.toFixed(1)}%`;
+      const measuredWrapperRect = wrapper.getBoundingClientRect();
+      const measuredBubbleRect = bubble.getBoundingClientRect();
+      const containerRect = container.getBoundingClientRect();
+      const offsetX = measuredBubbleRect.left - measuredWrapperRect.left;
+      const baseY = measuredBubbleRect.top - containerRect.top;
+      const position = findLaneSpawnPosition(
+        startX,
+        lane,
+        baseY,
+        numLanes,
+        containerHeight,
+        width,
+        height,
+        offsetX
+      );
+      if (!position) {
+        wrapper.remove();
+        return null;
+      }
+      wrapper.style.top = `${position.topPct.toFixed(1)}%`;
+      wrapper.style.transform = `translate3d(${position.x}px, -50%, 0)`;
 
       const baseSpeed = laneEngine.constantSpeed;
       const item = {
         id: wish.id,
         el: wrapper,
-        x: startX,
+        x: position.x,
+        offsetX,
+        y: position.top,
         width,
         height,
         baseSpeed,
         currentSpeed: baseSpeed,
-        lane,
-        topPct,
+        lane: position.lane,
         paused: false
       };
       wrapper.addEventListener('mouseenter', () => { item.paused = true; });
@@ -2796,9 +2907,8 @@
 
         const lane = availableLanes[i % availableLanes.length];
         const startX = stageWidth + 10 + Math.random() * 25;
-        const jitterPct = (Math.random() - 0.5) * 18;
-        spawnSingleWish(wish, container, lane, startX, jitterPct);
-        spawned++;
+        if (spawnSingleWish(wish, container, lane, startX)) spawned++;
+        else laneEngine.pendingQueue.unshift(wish);
       }
 
       if (spawned > 0) {
@@ -2865,8 +2975,6 @@
       const containerHeight = container.clientHeight || 80;
       const numLanes = getActiveLaneCount(containerHeight);
       const stageWidth = container.clientWidth || 1000;
-      const gap = getActiveSpacingGap();
-
       const visibleWishes = appState.wishes.filter(wish => !laneEngine.completedIds.has(wish.id));
       const initialCount = Math.min(visibleWishes.length, Math.max(numLanes * 10, 32));
       const perLane = Math.max(1, Math.ceil(initialCount / numLanes));
@@ -2877,8 +2985,7 @@
         const slotIndex = Math.floor(i / numLanes);
         const rightSideOffset = (slotIndex / perLane) * stageWidth * 0.72;
         const startX = Math.max(40, stageWidth - 80 - rightSideOffset + Math.random() * 36);
-        const jitterPct = (Math.random() - 0.5) * 44;
-        const item = spawnSingleWish(wish, container, lane, startX, jitterPct);
+        spawnSingleWish(wish, container, lane, startX);
       }
 
       if (visibleWishes.length > initialCount) {
@@ -2923,10 +3030,11 @@
 
       const toDeleteIds = [];
 
-      for (let i = 0; i < laneEngine.items.length; i++) {
-        const item = laneEngine.items[i];
-        if (!item.paused) {
-          item.x += laneEngine.direction * item.currentSpeed * dt;
+      const orderedItems = [...laneEngine.items].sort((first, second) => first.x - second.x);
+      for (const item of orderedItems) {
+        const nextX = item.paused ? item.x : item.x + laneEngine.direction * item.currentSpeed * dt;
+        if (nextX !== item.x) {
+          if (canMoveLaneWish(item, nextX, laneEngine.items)) item.x = nextX;
         }
         item.el.style.transform = `translate3d(${item.x}px, -50%, 0)`;
         const containerRect = container.getBoundingClientRect();
