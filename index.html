@@ -2894,6 +2894,9 @@
       updateWishCountBadge();
       if (appState.settingsOpen) renderManageList();
       if (!appState.firebaseReady || !appState.user || !appState.fsOps) broadcastLocalSync();
+      if (appState.firebaseReady && appState.fsOps) {
+        appState.fsOps.remove(`wishes/${id}`).catch(() => {});
+      }
     }
 
     function tickLanes(now) {
@@ -2922,7 +2925,7 @@
           item.x += laneEngine.direction * item.currentSpeed * dt;
         }
         item.el.style.transform = `translate3d(${item.x}px, -50%, 0)`;
-        if (item.x + item.width < 0) toDeleteIds.push(item.id);
+        if (item.x + item.width <= 0) toDeleteIds.push(item.id);
       }
 
       if (toDeleteIds.length > 0) {
